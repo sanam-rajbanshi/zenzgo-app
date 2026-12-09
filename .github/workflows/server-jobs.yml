@@ -1,0 +1,16 @@
+# Every 5 minutes: runs the API's background jobs (queued notifications, reminders, expiring requests) and keeps the free server awake.
+name: Server jobs
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run the sweep job
+        env:
+          JOB_SECRET: ${{ secrets.JOB_SECRET }}
+        run: |
+          curl -fsS -m 120 --retry 2 --retry-delay 20 -X POST -H "x-job-secret: $JOB_SECRET" https://zenzgo-api.onrender.com/api/jobs/sweep -o /dev/null -w "HTTP %{http_code}\n"
