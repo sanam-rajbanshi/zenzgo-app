@@ -1,4 +1,4 @@
-# Every 5 minutes: runs the API's background jobs (queued notifications, reminders, expiring requests) and keeps the free server awake.
+# Runs the API's background jobs (queued notifications, reminders, expiring requests). GitHub often starts "every 5 minutes" hours late.
 name: Server jobs
 on:
   schedule:
@@ -7,8 +7,17 @@ on:
 jobs:
   sweep:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 7
     steps:
+      # The free server sleeps after 15 quiet minutes, and Render often answers a request to a sleeping server with a 502 at once instead of
+      # waking it. So: keep asking until it answers, and only then run the job.
+      - name: Wake the server (up to 3 minutes)
+        run: |
+          end=$((SECONDS + 180))
+          until curl -fsS -m 60 https://zenzgo-api.onrender.com/api/health -o /dev/null -w "HTTP %{http_code} after %{time_total}s\n"; do
+            if [ $SECONDS -ge $end ]; then echo "::error::The server did not wake up within 3 minutes"; exit 1; fi
+            sleep 5
+          done
       - name: Run the sweep job
         env:
           JOB_SECRET: ${{ secrets.JOB_SECRET }}
